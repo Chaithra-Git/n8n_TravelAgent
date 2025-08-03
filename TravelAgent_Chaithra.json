@@ -1,0 +1,653 @@
+{
+  "name": "TravelAgent_Chaithra",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Origin:{{ $json.origin }}\n\nDestination:{{ $json.destination }}\n\nDeparture:{{ $json.departure_date }}\n\nArrival: {{ $json.arrival_date }}\n\n\n",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=Turn the origin and destination into their IATA  airport codes. \nMake sure the departure and return dates are in the future, not the past.\nHere is the current date/time: {{ $now }}\nUpdate description with the extracted values\n"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        440,
+        0
+      ],
+      "id": "cb18211d-ef22-433e-b180-72554296c74f",
+      "name": "Airport code and dates"
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google"
+            },
+            {
+              "name": "q",
+              "value": "=things to do in {{ $('Airport code and dates').item.json.output.destination }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "Activities in the particular city"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "74e60a9f-e60f-4f37-95c0-e3d0cbf8073e",
+      "name": "Activities",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "hnomdS3VL7I6Jv0N",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_flights"
+            },
+            {
+              "name": "=departure_id",
+              "value": "={{ $('Airport code and dates').item.json.output[0].properties.origin.description }}"
+            },
+            {
+              "name": "arrival_id",
+              "value": "={{ $('Airport code and dates').item.json.output[0].properties.destination.description }}"
+            },
+            {
+              "name": "outbound_date",
+              "value": "={{ $('Airport code and dates').item.json.output[0].properties.departure_date.description }}"
+            },
+            {
+              "name": "return_date",
+              "value": "={{ $('Airport code and dates').item.json.output[0].properties.arrival_date.description }}"
+            },
+            {
+              "name": "adults",
+              "value": "={{ $('Set Fields').item.json.travelers }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_flights"
+            },
+            {
+              "name": "departure_id",
+              "value": "={{ $('Airport code and dates').item.json.output.origin }}"
+            },
+            {
+              "name": "arrival_id",
+              "value": "={{ $('Airport code and dates').item.json.output.destination }}"
+            },
+            {
+              "name": "outbound_date",
+              "value": "={{ $('Airport code and dates').item.json.output.departure_date }}"
+            },
+            {
+              "name": "return_date",
+              "value": "={{ $('Airport code and dates').item.json.output.arrival_date }}"
+            },
+            {
+              "name": "adults",
+              "value": "={{ $('Set Fields').item.json.travelers }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        0
+      ],
+      "id": "e48594e8-209f-4faa-8f48-8db2e2942bd2",
+      "name": "Flights",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "hnomdS3VL7I6Jv0N",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=# Flights from {{ $('Set Fields').item.json.origin }} to {{ $('Set Fields').item.json.destination }} on {{ $('Set Fields').item.json.departure_date }} to {{ $('Set Fields').item.json.arrival_date }}\n\n1) {{ $('Flights').item.json.best_flights[0].flights[0].airline }},{{ $('Flights').item.json.best_flights[0].flights[0].departure_airport.time }},{{ $('Flights').item.json.best_flights[0].flights[0].duration }} minutes\n\nFeatures:\n{{ $('Flights').item.json.best_flights[0].flights[0].extensions }}\n\nPrice: {{ $('Flights').item.json.best_flights[0].price }}\n\n2) {{ $('Flights').item.json.best_flights[1].flights[0].airline }},{{ $('Flights').item.json.best_flights[1].flights[0].departure_airport.time }},{{ $('Flights').item.json.best_flights[1].flights[0].duration }} minutes\n\nFeatures:\n{{ $('Flights').item.json.best_flights[1].flights[0].extensions }}\n\nPrice: {{ $('Flights').item.json.best_flights[1].price }}\n# Resorts \n1) {{ $('Resorts').item.json.properties[0].name }}\nLink: {{ $('Resorts').item.json.properties[0].link }}\n\nImage: {{ $('Resorts').item.json.properties[0].images[0].original_image }}\n\nRate per night: {{ $('Resorts').item.json.properties[0].rate_per_night.lowest }}\nTotal Rate: {{ $('Resorts').item.json.properties[0].total_rate.lowest }}\n\nNearby Places: \n{{ $('Resorts').item.json.properties[0].nearby_places[0].name }}, {{ $('Resorts').item.json.properties[0].nearby_places[0].transportations[0].duration }} \n{{ $('Resorts').item.json.properties[0].nearby_places[0].transportations[0].type }}\n{{ $('Resorts').item.json.properties[0].nearby_places[1].name }},{{ $('Resorts').item.json.properties[0].nearby_places[1].transportations[0].duration }} \n{{ $('Resorts').item.json.properties[0].nearby_places[1].transportations[0].type }}\n\nAmentities: \n{{ $('Resorts').item.json.properties[0].amenities }}\n\n\n2) {{ $('Resorts').item.json.properties[1].name }}\nLink: {{ $('Resorts').item.json.properties[1].link }}\n\nImage: {{ $('Resorts').item.json.properties[1].images[0].original_image }}\n\nRate per night: {{ $('Resorts').item.json.properties[1].rate_per_night.lowest }}\nTotal Rate: {{ $('Resorts').item.json.properties[1].total_rate.lowest }}\n\nNearbly Places:\n{{ $('Resorts').item.json.properties[1].nearby_places[0].name }}, {{ $('Resorts').item.json.properties[1].nearby_places[0].transportations[0].duration }} \n{{ $('Resorts').item.json.properties[1].nearby_places[0].transportations[0].type }}\n{{ $('Resorts').item.json.properties[1].nearby_places[1].name }}, {{ $('Resorts').item.json.properties[1].nearby_places[1].transportations[0].duration }} \n{{ $('Resorts').item.json.properties[1].nearby_places[1].transportations[0].type }}\n\nAmenities:\n{{ $('Resorts').item.json.properties[1].amenities }}\n\n3) {{ $('Resorts').item.json.properties[2].name }}\nLink: {{ $('Resorts').item.json.properties[2].link }}\n\nImage: {{ $('Resorts').item.json.properties[2].images[1].original_image }}\n\nRate per night:{{ $('Resorts').item.json.properties[2].rate_per_night.lowest }}\nTotal Rate: {{ $('Resorts').item.json.properties[2].total_rate.lowest }}\n\nNearby Places: \n{{ $('Resorts').item.json.properties[2].nearby_places[0].name }}, {{ $('Resorts').item.json.properties[2].nearby_places[0].transportations[0].duration }}\n{{ $('Resorts').item.json.properties[2].nearby_places[0].transportations[0].type }}\n{{ $('Resorts').item.json.properties[2].nearby_places[1].name }}, {{ $('Resorts').item.json.properties[2].nearby_places[1].transportations[0].duration }} \n{{ $('Resorts').item.json.properties[2].nearby_places[1].transportations[0].type }}\n \n Amenities: \n {{ $('Resorts').item.json.properties[2].amenities }}\n \n \n# Activities \n1){{ $('Activities').item.json.top_sights.sights[0].title }}\nDescription: {{ $('Activities').item.json.top_sights.sights[0].description }}\n2) {{ $('Activities').item.json.top_sights.sights[1].title }}\nDescription: {{$('Activities').item.json.top_sights.sights[1].description }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "#Overview\nYou are an expert email writer specializing in creating travel plans. Your job is to output an HTML email with clickable links. You must output a subject and an email Body in separate parameters.\n ## Objective\n You will receive information about a vacation plan. Break the email into 3 sections: Flights, Resorts, and Activities\n ## Output Format\n - The email should be structured as HTML that will be sent through email. Use headers to separate the sections\n - Add a horizontal line to end each section\n ### Subject\n -  Should contain the travel dates and the arrival location\n ### Introduction\n - The goal of this section is to get the traveler excited about their upcoming trip\n - You must add a horizontal line after this section, before the 'Flights' section\n ### Flights\n - List the departure and return dates and locations\\n- List the flights and details about each one\n ### Resorts\n - List each resort with a clickable link as the name of the resort\n - Number the list of resorts\n - Output images in HTML format like this:\n <img src=\\\"{image url here}\\\" style=\\\"max-width:20%; height:auto;\">\n - Leave a new line between the resort name and its image and after the image\n ### Activites\\n\n - List the activities with clickable links as the name of the activity\\n\n - Provide a brief description of each activity\n ### Signoff\\n\n - Sign the email off in a friendly way. \\n- Sign off as TrueHorizon Travel Team\n ## Important\\n\n Do not output more than 1000 words"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        0
+      ],
+      "id": "0b07b351-844a-4c68-84e3-b060c9b5e511",
+      "name": "Email Agent"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"type\": \"object\",\n\"properties\": {\n  \"subject\": { \n\t\"type\": \"string\",      \n\t\"description\": \"the email subject\" \n  },\n  \"emailBody\": {     \n\t\"type\": \"string\",     \n\t\"description\": \"the email body\"   \n\t} \n}, \n\"required\": [\"subject\", \"emailBody\"]\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1620,
+        220
+      ],
+      "id": "2469ef9f-86e6-41df-ac89-bc8aab00c2fc",
+      "name": "Email and Subject"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Set Fields').item.json.email }}",
+        "subject": "={{ $json.output.properties.subject.description }}",
+        "message": "={{ $json.output.properties.emailBody.description }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1820,
+        0
+      ],
+      "id": "783f3aa8-f074-4ea5-93dc-f781f024957a",
+      "name": "Send a message",
+      "webhookId": "e612e82f-be9a-4533-a984-7a69c2d0cde3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4Q7HjKLbua1xEw8R",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cf4b187f-d618-4c4a-ad50-57c2ccf46113",
+              "name": "origin",
+              "value": "={{ $json.origin }}",
+              "type": "string"
+            },
+            {
+              "id": "3bbddb85-1957-4e4d-ae55-17ff685a9237",
+              "name": "destination",
+              "value": "={{ $json.destination }}",
+              "type": "string"
+            },
+            {
+              "id": "7170e6d8-357c-42d6-ab56-ee2f992160d2",
+              "name": "departure_date",
+              "value": "={{ $json.departure_date }}",
+              "type": "string"
+            },
+            {
+              "id": "b2a9b8d8-770e-4c2c-b45b-3fe3fe6705a8",
+              "name": "arrival_date",
+              "value": "={{ $json.arrival_date }}",
+              "type": "string"
+            },
+            {
+              "id": "a271fd31-b401-4d40-b036-1c5c316a13ef",
+              "name": "activities",
+              "value": "={{ $json.activities }}",
+              "type": "string"
+            },
+            {
+              "id": "324de8da-b9ca-481e-8904-b6303c7528e9",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "b9de9ec4-8ad2-449e-9148-102a8e9ddd94",
+              "name": "travelers",
+              "value": "={{ $json.travelers }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "c477dd8a-1d47-4e9a-8d97-819d58867115",
+      "name": "Set Fields"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -1100,
+        100
+      ],
+      "id": "59213ec0-b423-44ba-b50b-bbf3171c0028",
+      "name": "LLM",
+      "credentials": {
+        "openRouterApi": {
+          "id": "xPSIATzaneO1IY0g",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_hotels"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Set Fields').item.json.destination }}"
+            },
+            {
+              "name": "check_in_date",
+              "value": "={{ $('Airport code and dates').item.json.output[0].properties.departure_date.description }}"
+            },
+            {
+              "name": "check_out_date",
+              "value": "={{ $('Airport code and dates').item.json.output[0].properties.arrival_date.description }}"
+            },
+            {
+              "name": "adults",
+              "value": "={{ $('Set Fields').item.json.travelers }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "engine",
+              "value": "google_hotels"
+            },
+            {
+              "name": "q",
+              "value": "={{ $('Set Fields').item.json.destination }}"
+            },
+            {
+              "name": "check_in_date",
+              "value": "={{ $('Airport code and dates').item.json.output.departure_date }}"
+            },
+            {
+              "name": " check_out_date",
+              "value": "={{ $('Airport code and dates').item.json.output.arrival_date }}"
+            },
+            {
+              "name": " adults",
+              "value": "={{ $('Set Fields').item.json.travelers }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        0
+      ],
+      "id": "44bada86-8345-418f-abb4-1aaf97dd98c3",
+      "name": "Resorts",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "hnomdS3VL7I6Jv0N",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -460,
+        0
+      ],
+      "id": "684e402f-86a2-48fc-9af3-b97f514f908d",
+      "name": "When chat message received",
+      "webhookId": "109d752e-d552-421b-be5d-a43191dc6343"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "[\n    {\n    \t\"type\": \"object\",\n    \t\"properties\": {\n    \t  \"origin\": {\n    \t\t\"type\": \"string\",\n    \t\t\"description\": \"The origin\"\n    \t  },\n    \t  \"destination\": {\n    \t\t\"type\": \"string\",\n    \t\t\"description\": \"The destination\"\n    \t  },\n    \t  \"departure_date\": {\n    \t\t\"type\": \"string\",\n    \t\t\"format\": \"date\",\n    \t\t\"description\": \"The departure date(YYYY-MM-DD)\"\n    \t  },\n    \t  \"arrival_date\": {\n    \t\t\"type\": \"string\",\n    \t\t\"format\": \"date\",\n    \t\t\"description\": \"The return date(YYYY-MM-DD)\"\n    \t  }\n    \t },\n    \t\"required\": [ \"origin\", \"destination\", \"departure_date\", \"arrival_date\" ]\n    }\n]",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        300
+      ],
+      "id": "f5f23e08-a652-45cc-a34a-c2fba30d593c",
+      "name": "Location & dates"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  json: JSON.parse($json.chatInput)\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -220,
+        20
+      ],
+      "id": "a0e77128-bee0-4407-b0fb-a65c05973194",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        100,
+        400
+      ],
+      "id": "2ed90046-1f1b-4475-a9e3-5b493b972b86",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOduE2UU91kf3lg",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        540,
+        500
+      ],
+      "id": "26888259-f3ea-42d5-bf46-28c69c05d292",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOduE2UU91kf3lg",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        260
+      ],
+      "id": "ef775b80-fb92-456f-8807-3f1c89532ddb",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOduE2UU91kf3lg",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        480
+      ],
+      "id": "f6525ba4-a7a8-4c46-b72b-09512688c132",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOduE2UU91kf3lg",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Airport code and dates": {
+      "main": [
+        [
+          {
+            "node": "Activities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Activities": {
+      "main": [
+        [
+          {
+            "node": "Flights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flights": {
+      "main": [
+        [
+          {
+            "node": "Resorts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email and Subject": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Email Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Set Fields": {
+      "main": [
+        [
+          {
+            "node": "Airport code and dates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Resorts": {
+      "main": [
+        [
+          {
+            "node": "Email Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location & dates": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Airport code and dates",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Set Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Airport code and dates",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Location & dates",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email and Subject",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c86c0721-44a1-4092-908e-c5054b259b54",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "30873e659ab664f0b7857616ae089b84abbd19ab138ca1b07e40fa61cf1220af"
+  },
+  "id": "BIpvXwQWbaHUkUvF",
+  "tags": []
+}
